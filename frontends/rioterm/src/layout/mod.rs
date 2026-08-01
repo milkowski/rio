@@ -84,6 +84,40 @@ fn compute(
     (visible_columns, visible_lines)
 }
 
+/// Build a Taffy leaf style for a panel. `apply_spacing` controls
+/// whether the configured `[panel] margin`/`padding` is used; when
+/// false the panel carries no inset so it fills the available window
+/// area right up to the configured window margin.
+fn build_panel_style(
+    scale: f32,
+    panel_config: &rio_backend::config::layout::Panel,
+    apply_spacing: bool,
+) -> Style {
+    let (padding, margin) = if apply_spacing {
+        (panel_config.padding, panel_config.margin)
+    } else {
+        (Margin::all(0.0), Margin::all(0.0))
+    };
+    Style {
+        display: Display::Flex,
+        flex_grow: 1.0,
+        flex_shrink: 1.0,
+        padding: geometry::Rect {
+            left: length(padding.left * scale),
+            right: length(padding.right * scale),
+            top: length(padding.top * scale),
+            bottom: length(padding.bottom * scale),
+        },
+        margin: geometry::Rect {
+            left: length(margin.left * scale),
+            right: length(margin.right * scale),
+            top: length(margin.top * scale),
+            bottom: length(margin.bottom * scale),
+        },
+        ..Default::default()
+    }
+}
+
 #[inline]
 fn create_border(color: [f32; 4], position: [f32; 2], size: [f32; 2]) -> Rect {
     Rect::new(position[0], position[1], size[0], size[1], color)
@@ -189,27 +223,12 @@ impl<T: rio_backend::event::EventListener> ContextGrid<T> {
             .new_leaf(root_style)
             .expect("Failed to create root node");
 
-        let panel_style = Style {
-            display: Display::Flex,
-            flex_grow: 1.0,
-            flex_shrink: 1.0,
-            padding: geometry::Rect {
-                left: length(panel_config.padding.left * scale),
-                right: length(panel_config.padding.right * scale),
-                top: length(panel_config.padding.top * scale),
-                bottom: length(panel_config.padding.bottom * scale),
-            },
-            margin: geometry::Rect {
-                left: length(panel_config.margin.left * scale),
-                right: length(panel_config.margin.right * scale),
-                top: length(panel_config.margin.top * scale),
-                bottom: length(panel_config.margin.bottom * scale),
-            },
-            ..Default::default()
-        };
-
+        // A single panel fills the window edge-to-edge after the
+        // configured window margin. Panel margin/padding only applies
+        // once the window is split into multiple panels, so
+        // `margin = [0]` shows as a genuine zero inset here.
         let panel_node = tree
-            .new_leaf(panel_style)
+            .new_leaf(build_panel_style(scale, &panel_config, false))
             .expect("Failed to create panel node");
         tree.add_child(root_node, panel_node)
             .expect("Failed to add child");
@@ -567,24 +586,36 @@ impl<T: rio_backend::event::EventListener> ContextGrid<T> {
     }
 
     fn create_panel_style(&self) -> Style {
+        build_panel_style(self.scale, &self.panel_config, true)
+    }
+
+    /// Toggle whether the configured panel margin/padding is applied
+    /// to every panel. Panels only get inset spacing when the window
+    /// is actually split; a lone panel fills the window so the
+    /// configured window margin is the only inset.
+    fn apply_panel_spacing(&mut self, apply: bool) {
+        let (padding, margin) = if apply {
+            (self.panel_config.padding, self.panel_config.margin)
+        } else {
+            (Margin::all(0.0), Margin::all(0.0))
+        };
         let scale = self.scale;
-        Style {
-            display: Display::Flex,
-            flex_grow: 1.0,
-            flex_shrink: 1.0,
-            padding: geometry::Rect {
-                left: length(self.panel_config.padding.left * scale),
-                right: length(self.panel_config.padding.right * scale),
-                top: length(self.panel_config.padding.top * scale),
-                bottom: length(self.panel_config.padding.bottom * scale),
-            },
-            margin: geometry::Rect {
-                left: length(self.panel_config.margin.left * scale),
-                right: length(self.panel_config.margin.right * scale),
-                top: length(self.panel_config.margin.top * scale),
-                bottom: length(self.panel_config.margin.bottom * scale),
-            },
-            ..Default::default()
+        for node in self.inner.keys() {
+            if let Ok(mut style) = self.tree.style(*node).cloned() {
+                style.padding = geometry::Rect {
+                    left: length(padding.left * scale),
+                    right: length(padding.right * scale),
+                    top: length(padding.top * scale),
+                    bottom: length(padding.bottom * scale),
+                };
+                style.margin = geometry::Rect {
+                    left: length(margin.left * scale),
+                    right: length(margin.right * scale),
+                    top: length(margin.top * scale),
+                    bottom: length(margin.bottom * scale),
+                };
+                let _ = self.tree.set_style(*node, style);
+            }
         }
     }
 
@@ -895,6 +926,11 @@ impl<T: rio_backend::event::EventListener> ContextGrid<T> {
     }
 
     fn apply_taffy_layout(&mut self, sugarloaf: &mut Sugarloaf) -> bool {
+        // Panel spacing always mirrors whether the window is split:
+        // insets only appear between panels, a lone panel fills the
+        // window right after the configured window margin.
+        self.apply_panel_spacing(self.inner.len() > 1);
+
         if self.compute_layout().is_err() {
             return false;
         }

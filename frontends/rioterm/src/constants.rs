@@ -1,4 +1,7 @@
+// Only used by the macOS title-bar path; on other platforms the top
+// inset is the configured window margin itself.
 #[cfg(not(any(target_os = "macos")))]
+#[allow(dead_code)]
 pub const PADDING_Y: f32 = 2.0;
 
 #[cfg(target_os = "macos")]

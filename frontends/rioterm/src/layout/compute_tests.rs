@@ -212,6 +212,32 @@ fn test_compute_returns_min_for_zero_scale() {
 }
 
 #[test]
+fn test_single_panel_has_no_panel_spacing() {
+    let panel = rio_backend::config::layout::Panel {
+        margin: Margin::all(2.0),
+        padding: Margin::all(5.0),
+        ..Default::default()
+    };
+
+    // A lone panel fills the window: no panel margin/padding is
+    // applied, so the configured window margin is the only inset.
+    let style = build_panel_style(2.0, &panel, false);
+    assert_eq!(style.margin.left, length(0.0));
+    assert_eq!(style.margin.right, length(0.0));
+    assert_eq!(style.margin.top, length(0.0));
+    assert_eq!(style.margin.bottom, length(0.0));
+    assert_eq!(style.padding.left, length(0.0));
+    assert_eq!(style.padding.top, length(0.0));
+
+    // Once the window is split, the configured panel spacing applies.
+    let style = build_panel_style(2.0, &panel, true);
+    assert_eq!(style.margin.left, length(4.0));
+    assert_eq!(style.margin.right, length(4.0));
+    assert_eq!(style.padding.left, length(10.0));
+    assert_eq!(style.padding.top, length(10.0));
+}
+
+#[test]
 fn test_compute_basic_grid() {
     let dims = TextDimensions {
         width: 16.0,

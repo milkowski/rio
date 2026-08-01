@@ -17,14 +17,12 @@ pub fn padding_top_from_config(
         // the island is hidden so render from 0 + configured margin
         #[cfg(not(target_os = "macos"))]
         if navigation.hide_if_single && num_tabs <= 1 {
-            return constants::PADDING_Y + padding_y_top;
+            return padding_y_top;
         }
 
         use crate::renderer::island::ISLAND_HEIGHT;
         return ISLAND_HEIGHT + padding_y_top;
     }
-
-    let default_padding = constants::PADDING_Y + padding_y_top;
 
     #[cfg(target_os = "macos")]
     {
@@ -37,9 +35,13 @@ pub fn padding_top_from_config(
             };
             return additional + padding_y_top;
         }
+        // Reserve room for the macOS title bar / traffic lights.
+        return constants::PADDING_Y + padding_y_top;
     }
 
-    default_padding
+    // No tab bar and no title bar: the top inset is exactly the
+    // configured window margin, so `margin = [0]` is visibly zero.
+    padding_y_top
 }
 
 #[inline]
