@@ -238,6 +238,59 @@ fn test_single_panel_has_no_panel_spacing() {
 }
 
 #[test]
+fn test_single_panel_grid_origin_is_window_margin() {
+    use taffy::{FlexDirection, TaffyTree};
+
+    // Mirrors ContextGrid::new for a lone panel: root inset by the
+    // window margin, panel with no spacing, grid origin = window
+    // margin + layout offset.
+    let scale = 2.0;
+    let scaled_margin = Margin::all(2.0); // margin = [1] at 200%
+    let window_w = 1600.0;
+    let window_h = 1000.0;
+    let available_w = window_w - scaled_margin.left - scaled_margin.right;
+    let available_h = window_h - scaled_margin.top - scaled_margin.bottom;
+
+    let mut tree: TaffyTree<()> = TaffyTree::new();
+    let root = tree
+        .new_leaf(Style {
+            display: Display::Flex,
+            flex_direction: FlexDirection::Column,
+            size: geometry::Size {
+                width: length(available_w),
+                height: length(available_h),
+            },
+            ..Default::default()
+        })
+        .unwrap();
+    let panel =
+        tree.new_leaf(build_panel_style(scale, &rio_backend::config::layout::Panel::default(), false))
+            .unwrap();
+    tree.add_child(root, panel).unwrap();
+    tree.compute_layout(
+        root,
+        geometry::Size {
+            width: AvailableSpace::MaxContent,
+            height: AvailableSpace::MaxContent,
+        },
+    )
+    .unwrap();
+
+    let layout = tree.layout(panel).unwrap();
+    // Panel sits at the root's origin; root is inset by scaled_margin.
+    assert_eq!(layout.location.x, 0.0);
+    assert_eq!(layout.location.y, 0.0);
+
+    // Grid origin = scaled_margin + panel offset (mirrors renderer line
+    // `(scaled_margin.left + p.layout_rect[0]).round()`).
+    let panel_left = (scaled_margin.left + layout.location.x).round();
+    let panel_top = (scaled_margin.top + layout.location.y).round();
+    assert_eq!(panel_left, 2.0);
+    assert_eq!(panel_top, 2.0);
+    assert_eq!(panel_left, panel_top);
+}
+
+#[test]
 fn test_compute_basic_grid() {
     let dims = TextDimensions {
         width: 16.0,
