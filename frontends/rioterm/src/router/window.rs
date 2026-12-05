@@ -92,16 +92,9 @@ pub fn create_window_builder(
                 window_builder.with_undecorated_shadow(use_undecorated_shadow);
         }
 
-        // The GPU transparency path presents through a DirectComposition
-        // visual in a DX12 swap chain, so the window must be created
-        // without a redirection surface. Use the renderer's single
-        // transparency predicate so the style and the selected backend
-        // cannot disagree: a `blur = true` backdrop is not by itself a
-        // translucent window (the DWM acrylic backdrop only shows through
-        // surface alpha), and flipping this style on for it would leave an
-        // HWND swap chain with no redirection surface to present into.
-        // The CPU renderer presents through the normal redirection
-        // surface, so forcing it off there would make the window blank.
+        // Transparent GPU windows present through a DX12 DirectComposition
+        // visual, so they need WS_EX_NOREDIRECTIONBITMAP. CPU rendering keeps
+        // its normal redirection surface.
         let gpu_transparent =
             !config.renderer.use_cpu && !crate::screen::window_should_be_opaque(config);
         let use_no_redirection_bitmap = config

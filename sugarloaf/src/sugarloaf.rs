@@ -135,9 +135,7 @@ pub struct SugarloafRenderer {
     /// wgpu happens to pick decides whether transparency works at all.
     pub prefer_alpha_capable_adapter: bool,
     /// Windows-only: present through a DX12 DirectComposition visual.
-    /// Requires the window to be created with
-    /// `WS_EX_NOREDIRECTIONBITMAP`; set by the frontend only when it
-    /// configured that window style.
+    /// Requires `WS_EX_NOREDIRECTIONBITMAP` on the window.
     pub windows_dcomp: bool,
 }
 

@@ -36,11 +36,8 @@ impl<'a> WgpuContext<'a> {
         // - `webgpu`
         // - `primary`
         //
-        // A DirectComposition presentation is DX12-only: when the frontend
-        // asked for the transparent Windows path, keep that backend even if
-        // `WGPU_BACKEND` names another one. An HWND surface on another
-        // backend cannot present into the DComp visual, leaving the window
-        // blank.
+        // DirectComposition is DX12-only, so ignore `WGPU_BACKEND` on this
+        // path.
         let backend = if cfg!(target_os = "windows") && renderer_config.windows_dcomp {
             wgpu_backend
         } else {
@@ -48,11 +45,8 @@ impl<'a> WgpuContext<'a> {
         };
         let mut instance_desc = wgpu::InstanceDescriptor::new_without_display_handle();
         instance_desc.backends = backend;
-        // A transparent Windows window is created without a redirection
-        // surface (WS_EX_NOREDIRECTIONBITMAP). DX12 must then present
-        // through a DirectComposition visual instead of an HWND swap
-        // chain; the HWND path only exposes Opaque and DWM would
-        // composite the window as an opaque gray rectangle.
+        // A transparent Windows window has no redirection surface, so present
+        // through a DirectComposition visual instead of an HWND swap chain.
         #[cfg(target_os = "windows")]
         if renderer_config.windows_dcomp {
             instance_desc.backend_options.dx12.presentation_system =

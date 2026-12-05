@@ -132,11 +132,8 @@ pub struct ScreenWindowProperties {
     pub window_id: rio_window::window::WindowId,
 }
 
-/// True when the window can present an opaque surface (no per-pixel alpha
-/// needed). Shared with `router::window`: on Windows the
-/// `WS_EX_NOREDIRECTIONBITMAP` style and the DX12 DirectComposition path are
-/// only used when this returns false (with the GPU renderer active), so both
-/// sides must agree or the window ends up without a presentable surface.
+/// True when no per-pixel alpha is needed. The Windows window style and
+/// DX12 DirectComposition path must use this same predicate.
 #[inline]
 pub(crate) fn window_should_be_opaque(config: &rio_backend::config::Config) -> bool {
     config.window.opacity >= 1.0 && !config.window.blur.is_glass()
@@ -195,15 +192,9 @@ impl Screen<'_> {
             },
         };
 
-        // A transparent Windows window needs a DirectComposition swap
-        // chain. wgpu only creates that for DX12; Vulkan's legacy HWND
-        // path reports PreMultiplied but DWM still composites it opaque
-        // on current drivers. Keep this cfg-gated: macOS builds without
-        // the wgpu feature do not have the wgpu crate in scope.
-        //
-        // The window builder must also have enabled
-        // WS_EX_NOREDIRECTIONBITMAP for this path; honoring an explicit
-        // false keeps the old HWND behavior available as an escape hatch.
+        // Transparent Windows windows need DX12 DirectComposition: Vulkan's
+        // HWND path reports PreMultiplied, but DWM still composites it opaque.
+        // The window builder must also set WS_EX_NOREDIRECTIONBITMAP.
         let windows_dcomp = cfg!(target_os = "windows")
             && !config.renderer.use_cpu
             && !window_should_be_opaque(config)
